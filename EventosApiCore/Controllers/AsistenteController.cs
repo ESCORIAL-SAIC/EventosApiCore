@@ -1,0 +1,87 @@
+﻿using EventosApiCore.Models;
+using EventosApiCore.Models.Dtos;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EventosApiCore.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class AsistenteController(ESCORIALContext context) : ControllerBase
+    {
+        [HttpGet]
+        public async Task<IActionResult> GetAsistentes()
+        {
+            try
+            {
+                var asistentesDto = await context.NetAsistentes
+                    .Select(a => MapToDto(a))
+                    .ToListAsync();
+                if (asistentesDto.Count == 0)
+                    return NotFound("No se encontraron asistentes.");
+                return Ok(asistentesDto);
+
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Error al obtener los asistentes: {ex.Message}");
+            }
+        }
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetAsistente(int id)
+        {
+            try
+            {
+                var asistente = await context.NetAsistentes
+                    .FindAsync(id);
+                if (asistente == null)
+                    return NotFound("No se encontró el asistente.");
+                var asistenteDto = MapToDto(asistente);
+                return Ok(asistenteDto);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Error al obtener los asistentes: {ex.Message}");
+            }
+        }
+        [HttpPost]
+        public async Task<IActionResult> GuardarAsistente([FromBody] AsistenteDto asistenteDto)
+        {
+            try
+            {
+                if (asistenteDto == null)
+                    return BadRequest("El asistente no puede ser nulo.");
+                if (!ModelState.IsValid)
+                    return BadRequest(ModelState);
+                var asistente = new NetAsistentes
+                {
+                    EventoId = asistenteDto.EventoId,
+                    Codigo = asistenteDto.Codigo,
+                    Nombre = asistenteDto.Nombre,
+                    HoraIngreso = asistenteDto.HoraIngreso
+                };
+                context.NetAsistentes.Add(asistente);
+                await context.SaveChangesAsync();
+                return CreatedAtAction(
+                    nameof(GetAsistente),
+                    new { id = asistente.Id },
+                    MapToDto(asistente)
+                );
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Error al guardar el asistente: {ex.Message}");
+            }
+        }
+
+        private static AsistenteDto MapToDto(NetAsistentes a) =>
+            new()
+            {
+                Id = a.Id,
+                Nombre = a.Nombre,
+                Codigo = a.Codigo,
+                EventoId = a.EventoId,
+                HoraIngreso = a.HoraIngreso
+            };
+    }
+}
