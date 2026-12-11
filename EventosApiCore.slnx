@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="EventosApiCore.Tests/EventosApiCore.Tests.csproj" />
   <Project Path="EventosApiCore/EventosApiCore.csproj" />
 </Solution>
