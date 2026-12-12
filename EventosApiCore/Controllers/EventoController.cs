@@ -1,4 +1,4 @@
-﻿using EventosApiCore.Models;
+using EventosApiCore.Models;
 using EventosApiCore.Models.Dtos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +15,7 @@ namespace EventosApiCore.Controllers
             try
             {
                 var eventosDto = await context.NetEventos
+                    .OrderBy(a => a.Fecha).ThenBy(a => a.Id)
                     .Select(a => MapEventoToDto(a))
                     .ToListAsync();
                 if (eventosDto == null || eventosDto.Count == 0)
