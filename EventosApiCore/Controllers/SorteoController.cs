@@ -1,4 +1,4 @@
-﻿using EventosApiCore.Models;
+using EventosApiCore.Models;
 using EventosApiCore.Models.Dtos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -70,11 +70,23 @@ namespace EventosApiCore.Controllers
                     return BadRequest("El sorteo no puede ser nulo.");
                 if (!ModelState.IsValid)
                     return BadRequest(ModelState);
+                var premioTexto = sorteoDto.Premio;
+                if (sorteoDto.PremioId is int pid)
+                {
+                    var premio = await context.NetPremios.FindAsync(pid);
+                    if (premio is null || !premio.Activo)
+                        return NotFound("No se encontró el premio.");
+                    var usados = await context.NetSorteos.CountAsync(x => x.PremioId == pid);
+                    if (usados >= premio.Cantidad)
+                        return Conflict("El premio no tiene unidades disponibles.");
+                    premioTexto = premio.Descripcion;
+                }
                 var sorteo = new NetSorteos
                 {
                     AsistenteId = sorteoDto.AsistenteId,
                     NumeroAsignado = sorteoDto.NumeroAsignado,
-                    Premio = sorteoDto.Premio,
+                    Premio = premioTexto,
+                    PremioId = sorteoDto.PremioId,
                     EventoId = sorteoDto.EventoId
                 };
                 context.NetSorteos.Add(sorteo);
@@ -95,6 +107,7 @@ namespace EventosApiCore.Controllers
                 AsistenteId = s.AsistenteId,
                 NumeroAsignado = s.NumeroAsignado,
                 Premio = s.Premio,
+                PremioId = s.PremioId,
                 EventoId = s.EventoId
             };
     }
