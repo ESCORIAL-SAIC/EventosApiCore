@@ -154,4 +154,22 @@ public class ApiTests
         var r = await f.CreateClient().PostAsJsonAsync("/api/sorteo", new { asistenteId = 1, numeroAsignado = 1, premio = "TV", eventoId = "1" });
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
     }
+
+    [Fact]
+    public async Task Ingresar_201_404_409()
+    {
+        using var f = Crear(false, c =>
+        {
+            c.NetEventos.Add(new NetEventos { Id = 1, Descripcion = "e", Ubicacion = "u" });
+            c.Empleados.Add(new Empleado { Id = Guid.NewGuid(), Nombre = "1 - ANA", NumeroDocumento = "111" });
+        });
+        var c = f.CreateClient();
+        var ok = await c.PostAsJsonAsync("/api/asistente/ingresar", new { eventoId = 1, dni = "111" });
+        Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
+        Assert.Contains("1 - ANA", await ok.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync("/api/asistente/ingresar", new { eventoId = 1, dni = "111" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync("/api/asistente/ingresar", new { eventoId = 1, dni = "999" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync("/api/asistente/ingresar", new { eventoId = 7, dni = "111" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/asistente/ingresar", new { eventoId = 1, dni = " " })).StatusCode);
+    }
 }
