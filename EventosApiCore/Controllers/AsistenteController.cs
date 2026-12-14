@@ -74,6 +74,47 @@ namespace EventosApiCore.Controllers
             }
         }
 
+        [HttpPost("ingresar")]
+        public async Task<IActionResult> Ingresar([FromBody] IngresarDto dto)
+        {
+            var dni = dto?.Dni?.Trim();
+            if (string.IsNullOrEmpty(dni))
+                return BadRequest("El DNI es obligatorio.");
+            try
+            {
+                if (!await context.NetEventos.AnyAsync(e => e.Id == dto!.EventoId))
+                    return NotFound("No se encontró el evento.");
+                var empleado = await context.Empleados.AsNoTracking()
+                    .FirstOrDefaultAsync(e => e.NumeroDocumento == dni);
+                if (empleado is null)
+                    return NotFound("No se encontró el empleado.");
+                var existente = await context.NetAsistentes.AsNoTracking()
+                    .FirstOrDefaultAsync(a => a.EventoId == dto!.EventoId && a.Codigo == dni);
+                if (existente is not null)
+                    return Conflict(MapToDto(existente));
+                var asistente = new NetAsistentes
+                {
+                    EventoId = dto!.EventoId,
+                    Codigo = dni,
+                    Nombre = empleado.Nombre,
+                    HoraIngreso = DateTime.Now
+                };
+                context.NetAsistentes.Add(asistente);
+                await context.SaveChangesAsync();
+                return CreatedAtAction(nameof(GetAsistente), new { id = asistente.Id }, MapToDto(asistente));
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
+            {
+                var ya = await context.NetAsistentes.AsNoTracking()
+                    .FirstAsync(a => a.EventoId == dto!.EventoId && a.Codigo == dni);
+                return Conflict(MapToDto(ya));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Error al registrar el ingreso: {ex.Message}");
+            }
+        }
+
         private static AsistenteDto MapToDto(NetAsistentes a) =>
             new()
             {
