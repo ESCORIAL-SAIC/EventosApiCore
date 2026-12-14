@@ -103,6 +103,12 @@ namespace EventosApiCore.Controllers
                 await context.SaveChangesAsync();
                 return CreatedAtAction(nameof(GetAsistente), new { id = asistente.Id }, MapToDto(asistente));
             }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
+            {
+                var ya = await context.NetAsistentes.AsNoTracking()
+                    .FirstAsync(a => a.EventoId == dto!.EventoId && a.Codigo == dni);
+                return Conflict(MapToDto(ya));
+            }
             catch (Exception ex)
             {
                 return StatusCode(StatusCodes.Status500InternalServerError, $"Error al registrar el ingreso: {ex.Message}");
