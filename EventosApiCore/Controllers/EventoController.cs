@@ -1,5 +1,6 @@
-using EventosApiCore.Models;
+﻿using EventosApiCore.Models;
 using EventosApiCore.Models.Dtos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -80,6 +81,7 @@ namespace EventosApiCore.Controllers
             }
         }
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> CreateEvento([FromBody] EventoDto eventoDto)
         {
             try
