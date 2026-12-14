@@ -218,3 +218,20 @@ jobs:
 
       # >>> STACK: si algún destino necesita el tag/release ya creados, o va en otro job
       # (p. ej. F-Droid), subir artefacto/ con upload-artifact y bajarlo ahí; nunca recompilar.
+
+  # Corre DESPUES del merge, solo con estables. El script vive en el servidor (no en el repo).
+  desplegar:
+    name: Desplegar
+    needs: publicar
+    if: needs.publicar.outputs.destino == 'main'
+    runs-on: [self-hosted, windows, iis-eventos]
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - name: Desplegar
+        shell: powershell
+        env:
+          VERSION: ${{ needs.publicar.outputs.version }}
+        run: |
+          & C:\deploy\desplegar-eventos.ps1 -Version $env:VERSION -SinPreguntas
+          if ($LASTEXITCODE -ne $null -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
