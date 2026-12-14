@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using EventosApiCore.Models;
 using EventosApiCore.Models.Dtos;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +22,7 @@ namespace EventosApiCore.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Create([FromBody] NoParticipaDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -36,6 +38,7 @@ namespace EventosApiCore.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Update(int id, [FromBody] NoParticipaDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -50,6 +53,7 @@ namespace EventosApiCore.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Delete(int id)
         {
             var n = await context.NetNoParticipa.FindAsync(id);

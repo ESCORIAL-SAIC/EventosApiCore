@@ -1,17 +1,43 @@
-using EventosApiCore.Models;
+﻿using EventosApiCore.Models;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Configuration
     .SetBasePath(Directory.GetCurrentDirectory())
-    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
     .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
 
 builder.Services.AddDbContext<ESCORIALContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("ESCORIAL"))
 );
+
+var jwtKey = builder.Configuration["Jwt:Key"] ?? "";
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o => o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidateAudience = false,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey.PadRight(32))),
+        ClockSkew = TimeSpan.FromMinutes(1)
+    });
+var exigir = builder.Configuration.GetValue("Auth:Exigir", false);
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(exigir ? new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build() : null)
+    .AddPolicy("Admin", p => { if (exigir) p.RequireRole("1"); else p.RequireAssertion(_ => true); });
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
+});
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -25,18 +51,22 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 
 var version = Assembly.GetExecutingAssembly()
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
     ?.Split('+')[0] ?? "0.0.0";
 
-app.MapGet("/version", () => Results.Ok(new { Version = version }));
+app.MapGet("/version", () => Results.Ok(new { Version = version })).AllowAnonymous();
 app.MapGet("/health/ready", async (ESCORIALContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new { status = "Healthy", version })
-        : Results.Json(new { status = "Unhealthy", version }, statusCode: 503));
+        : Results.Json(new { status = "Unhealthy", version }, statusCode: 503)).AllowAnonymous();
 
 app.MapControllers();
 
 app.Run();
+
+public partial class Program;

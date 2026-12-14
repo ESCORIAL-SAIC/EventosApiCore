@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using EventosApiCore.Models;
 using EventosApiCore.Models.Dtos;
 using Microsoft.AspNetCore.Mvc;
@@ -37,6 +38,7 @@ namespace EventosApiCore.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Create([FromBody] PremioDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -55,6 +57,7 @@ namespace EventosApiCore.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Update(int id, [FromBody] PremioDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -72,6 +75,7 @@ namespace EventosApiCore.Controllers
 
         // Borrado real si nunca se sorteó; baja lógica si ya tiene sorteos.
         [HttpDelete("{id}")]
+        [Authorize(Policy = "Admin")]
         public async Task<IActionResult> Delete(int id)
         {
             var p = await context.NetPremios.FindAsync(id);
